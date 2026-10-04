@@ -40,16 +40,8 @@ const els = {
   updated: document.getElementById("updatedText"),
   refresh: document.getElementById("refreshBtn"),
   greeting: document.getElementById("greetingText"),
-  greetingArabic: document.getElementById("greetingArabic"),
   greetingWrap: document.querySelector(".greeting"),
   tabs: Array.from(document.querySelectorAll(".tab")),
-};
-
-const splashState = {
-  el: null,
-  shownAt: 0,
-  hidden: false,
-  minDuration: 150,
 };
 
 function endpoint(params = {}) {
@@ -241,14 +233,11 @@ function monthLabel(monthKey) {
 function updateGreeting() {
   const hour = new Date().getHours();
   let english = "Good evening, Sir";
-  let arabic = "مساء الخير يا سيدي";
 
   if (hour < 12) {
     english = "Good morning, Sir";
-    arabic = "صباح الخير يا سيدي";
   } else if (hour < 17) {
     english = "Good afternoon, Sir";
-    arabic = "مساء الخير يا سيدي";
   }
 
   if (els.greetingWrap) {
@@ -257,7 +246,6 @@ function updateGreeting() {
 
   window.setTimeout(() => {
     els.greeting.textContent = english;
-    els.greetingArabic.textContent = arabic;
     els.greetingWrap?.classList.remove("is-fading");
   }, 120);
 }
@@ -660,17 +648,16 @@ function renderEmployees() {
     const attendance = attendanceFor(name);
     const last = lastWorkFor(name);
     const present = Boolean(attendance);
-    const idle = last ? `${idleText(last)} ago` : "No work today";
+    const idle = last ? `${idleText(last)} ago` : "";
 
     return `
       <article class="employee-row card">
         <div class="employee-person">
-          <span class="employee-avatar" aria-hidden="true">${escapeHtml(name.charAt(0))}</span>
           <div><h2 class="card-title">${escapeHtml(name)}</h2><span class="status ${present ? "present" : "absent"}">${present ? "Present" : "Absent"}</span></div>
         </div>
         <div class="employee-stat"><span>Today</span><strong>${money(employee.daily)}</strong><small>${escapeHtml(cars(employee.carsToday))}</small></div>
         <div class="employee-stat"><span>This month</span><strong>${money(employee.monthly)}</strong><small>${escapeHtml(cars(employee.carsMonth))}</small></div>
-        <div class="employee-stat"><span>Last work</span><strong>${escapeHtml(clock(last))}</strong><small>${escapeHtml(idle)}</small></div>
+        <div class="employee-stat"><span>Last work</span><strong>${escapeHtml(clock(last))}</strong>${idle ? `<small>${escapeHtml(idle)}</small>` : ""}</div>
       </article>
     `;
   }).join("");
@@ -801,10 +788,9 @@ function renderCompany() {
   setView(`
     <div class="grid">
       ${board("Total", `
-        <div class="metric-grid company-total-grid">
+        <div class="metric-grid">
           ${metric("Today", total.dailyAmt, total.dailyCars)}
           ${metric("Month", total.monthlyAmt, total.monthlyCars)}
-          ${countMetric("Total Cars", total.monthlyCars)}
         </div>
       `)}
     </div>
@@ -903,7 +889,7 @@ function renderEmployeeLookup() {
   const hasMonthData = lookup.employee && Object.prototype.hasOwnProperty.call(state.employeeMonths, lookup.employee);
   const canLoad = lookup.employee && monthEntries.length > 0 && lookup.month;
   const resultHtml = lookup.loading
-    ? `<div class="loading-state"><span class="loading-spinner" aria-hidden="true"></span><strong>Preparing report</strong><span>This may take a few seconds.</span></div>`
+    ? `<div class="loading-state"><span class="loading-spinner" aria-hidden="true"></span><strong>Preparing report…</strong></div>`
     : renderEmployeeLookupResult();
 
   setView(`
@@ -946,14 +932,14 @@ function renderEmployeeLookupResult() {
   const result = lookup.result;
 
   if (!lookup.employee) {
-    return `<div class="empty lookup-empty"><strong>No report selected</strong><span>Choose an employee and month above.</span></div>`;
+    return "";
   }
 
   if (!result) {
     const message = lookup.month
       ? `${escapeHtml(lookup.employee)} · ${escapeHtml(monthLabel(lookup.month))}`
       : escapeHtml(lookup.employee);
-    return `<div class="empty lookup-empty"><strong>${lookup.month ? "Ready" : "Checking availability"}</strong><span>${message}</span></div>`;
+    return `<div class="empty lookup-empty">${lookup.month ? message : `Checking ${message}…`}</div>`;
   }
 
   return `
@@ -1006,7 +992,7 @@ function updateEmployeeLookupResult() {
   if (!resultContainer) return;
 
   resultContainer.innerHTML = lookup.loading
-    ? `<div class="loading-state"><span class="loading-spinner" aria-hidden="true"></span><strong>Preparing report</strong><span>This may take a few seconds.</span></div>`
+    ? `<div class="loading-state"><span class="loading-spinner" aria-hidden="true"></span><strong>Preparing report…</strong></div>`
     : renderEmployeeLookupResult();
 
   if (!lookup.loading && lookup.result) {
@@ -1158,7 +1144,7 @@ function renderSearch() {
   const results = state.searchResults;
   const resultHtml = Array.isArray(results)
     ? renderSearchResults(results)
-    : `<div class="empty lookup-empty"><strong>Vehicle history</strong><span>Enter a plate number to find its records.</span></div>`;
+    : "";
 
   setView(`
     <form class="search-form" id="searchForm">
@@ -1296,7 +1282,6 @@ async function refreshData() {
       renderActivePage();
     }
     saveDashboardCache();
-    requestHideSplash();
     refreshTrend();
   } catch (error) {
     console.error(error);
@@ -1305,7 +1290,6 @@ async function refreshData() {
   } finally {
     state.loading = false;
     els.refresh.classList.remove("is-spinning");
-    requestHideSplash();
   }
 }
 
@@ -1357,43 +1341,9 @@ function boot() {
   bindEvents();
   updateTabs();
   document.fonts?.ready.then(updateTabs);
-  const restored = restoreDashboardCache();
-  if (!restored) mountSplash();
+  restoreDashboardCache();
   finishFirstPaint();
   refreshData();
-}
-
-function mountSplash() {
-  const splash = document.createElement("div");
-  splash.className = "splash";
-  splash.innerHTML = `<div class="splash-logo" role="img" aria-label="Al Raked logo"></div>`;
-  document.body.appendChild(splash);
-  splashState.el = splash;
-  splashState.shownAt = performance.now();
-  splashState.hidden = false;
-
-  window.requestAnimationFrame(() => {
-    splash.classList.add("is-visible");
-  });
-  document.addEventListener("pointerdown", () => requestHideSplash(true), { once: true });
-  document.addEventListener("keydown", () => requestHideSplash(true), { once: true });
-}
-
-function requestHideSplash(force = false) {
-  const splash = splashState.el;
-  if (!splash || splashState.hidden) return;
-
-  const elapsed = performance.now() - splashState.shownAt;
-  const remaining = Math.max(0, splashState.minDuration - elapsed);
-  const delay = force ? 0 : remaining;
-
-  window.setTimeout(() => {
-    if (!splash.isConnected || splashState.hidden) return;
-    splashState.hidden = true;
-    splash.classList.add("is-hiding");
-    splash.addEventListener("transitionend", () => splash.remove(), { once: true });
-    setTimeout(() => splash.remove(), 1400);
-  }, delay);
 }
 
 boot();

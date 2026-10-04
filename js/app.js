@@ -221,8 +221,18 @@ function currentMonthKey() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function normalizeMonthKey(value) {
+  const match = /^(\d{4})-(\d{1,2})$/.exec(String(value || "").trim());
+  if (!match) return "";
+
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return "";
+  return `${match[1]}-${String(month).padStart(2, "0")}`;
+}
+
 function monthLabel(monthKey) {
-  const [year, month] = String(monthKey || currentMonthKey()).split("-");
+  const normalized = normalizeMonthKey(monthKey) || currentMonthKey();
+  const [year, month] = normalized.split("-");
   const date = new Date(Number(year), Number(month) - 1, 1);
   if (Number.isNaN(date.getTime())) return monthKey || "-";
   return date.toLocaleDateString([], { month: "long", year: "numeric" });
@@ -650,6 +660,7 @@ function renderEmployees() {
     const attendance = attendanceFor(name);
     const last = lastWorkFor(name);
     const present = Boolean(attendance);
+    const idle = last ? `${idleText(last)} ago` : "No work today";
 
     return `
       <article class="employee-row card">
@@ -659,7 +670,7 @@ function renderEmployees() {
         </div>
         <div class="employee-stat"><span>Today</span><strong>${money(employee.daily)}</strong><small>${escapeHtml(cars(employee.carsToday))}</small></div>
         <div class="employee-stat"><span>This month</span><strong>${money(employee.monthly)}</strong><small>${escapeHtml(cars(employee.carsMonth))}</small></div>
-        <div class="employee-stat"><span>Last work</span><strong>${escapeHtml(clock(last))}</strong><small>${escapeHtml(idleText(last))} ago</small></div>
+        <div class="employee-stat"><span>Last work</span><strong>${escapeHtml(clock(last))}</strong><small>${escapeHtml(idle)}</small></div>
       </article>
     `;
   }).join("");
@@ -872,7 +883,16 @@ function employeeOptions() {
 function monthOptionsFor(employee) {
   if (!employee) return [];
   const months = state.employeeMonths[employee] || {};
-  const entries = Object.entries(months).sort((a, b) => b[0].localeCompare(a[0]));
+  const normalizedMonths = new Map();
+
+  Object.entries(months).forEach(([key, label]) => {
+    const normalizedKey = normalizeMonthKey(key);
+    if (!normalizedKey) return;
+    normalizedMonths.set(normalizedKey, label || monthLabel(normalizedKey));
+  });
+
+  const entries = Array.from(normalizedMonths.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]));
   return entries;
 }
 
@@ -1064,7 +1084,7 @@ function bindMonthSelect() {
   const select = document.getElementById("employeeMonthInput");
   if (!select || select.tagName !== "SELECT") return;
   select.addEventListener("change", () => {
-    state.employeeLookup.month = select.value;
+    state.employeeLookup.month = normalizeMonthKey(select.value);
     state.employeeLookup.result = null;
     updateEmployeeLookupResult();
   });
@@ -1109,7 +1129,7 @@ async function selectEmployee(employee) {
 async function handleEmployeeLookup(event) {
   event.preventDefault();
   const employee = state.employeeLookup.employee;
-  const month = state.employeeLookup.month || currentMonthKey();
+  const month = normalizeMonthKey(state.employeeLookup.month) || currentMonthKey();
 
   state.employeeLookup.employee = employee;
   state.employeeLookup.month = month;

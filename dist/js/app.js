@@ -202,6 +202,7 @@ function chartDateLabel(value, fallbackDay) {
   if (!date) return `Day ${fallbackDay}`;
 
   return date.toLocaleDateString([], {
+    weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",

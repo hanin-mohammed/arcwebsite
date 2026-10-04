@@ -700,6 +700,8 @@ body.light .month-pill.is-active {
 }
 
 .skeleton {
+  --skeleton-dot-color: color-mix(in srgb, var(--text) 15%, transparent);
+  --skeleton-sweep-color: color-mix(in srgb, var(--brand-red-bright) 86%, #ff9a62);
   position: relative;
   overflow: hidden;
   height: 96px;
@@ -708,20 +710,59 @@ body.light .month-pill.is-active {
   background: color-mix(in srgb, var(--surface-2) 88%, transparent);
 }
 
+.skeleton::before,
 .skeleton::after {
   content: "";
   position: absolute;
-  inset: -30% -55%;
-  background: linear-gradient(105deg,
-    transparent 38%,
-    color-mix(in srgb, var(--text) 8%, transparent) 48%,
-    color-mix(in srgb, var(--text) 13%, transparent) 50%,
-    color-mix(in srgb, var(--text) 8%, transparent) 52%,
-    transparent 62%);
+  inset: 0;
+  background-position: 0 0;
+  background-repeat: repeat;
+  background-size: 7px 7px;
+  pointer-events: none;
+}
+
+.skeleton::before {
+  background-image: radial-gradient(circle,
+    var(--skeleton-dot-color) 0 0.65px,
+    transparent 0.85px);
+  opacity: 0.68;
+}
+
+.skeleton::after {
+  background-image: radial-gradient(circle,
+    var(--skeleton-sweep-color) 0 1.65px,
+    transparent 1.9px);
+  -webkit-mask-image: linear-gradient(90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.08) 14%,
+    rgba(0, 0, 0, 0.7) 38%,
+    #000 50%,
+    rgba(0, 0, 0, 0.7) 62%,
+    rgba(0, 0, 0, 0.08) 86%,
+    transparent 100%);
+  mask-image: linear-gradient(90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.08) 14%,
+    rgba(0, 0, 0, 0.7) 38%,
+    #000 50%,
+    rgba(0, 0, 0, 0.7) 62%,
+    rgba(0, 0, 0, 0.08) 86%,
+    transparent 100%);
+  -webkit-mask-position: -72% 0;
+  mask-position: -72% 0;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 42% 100%;
+  mask-size: 42% 100%;
   opacity: 0;
-  transform: translate3d(-45%, 0, 0);
-  animation: skeletonSweep 1900ms cubic-bezier(.4, 0, .2, 1) infinite;
-  will-change: transform, opacity;
+  animation: skeletonStippleSweep 2200ms cubic-bezier(.45, 0, .55, 1) infinite;
+  will-change: mask-position, opacity;
+}
+
+:root.light .skeleton,
+body.light .skeleton {
+  --skeleton-dot-color: color-mix(in srgb, var(--text) 13%, transparent);
+  --skeleton-sweep-color: color-mix(in srgb, var(--brand-red) 88%, #a91412);
 }
 
 .skeleton:nth-child(2)::after {
@@ -738,19 +779,21 @@ body.light .month-pill.is-active {
   }
 }
 
-@keyframes skeletonSweep {
-  0%, 12% {
+@keyframes skeletonStippleSweep {
+  0%, 8% {
     opacity: 0;
-    transform: translate3d(-45%, 0, 0);
+    -webkit-mask-position: -72% 0;
+    mask-position: -72% 0;
   }
 
-  25%, 72% {
+  20%, 78% {
     opacity: 1;
   }
 
-  88%, 100% {
+  92%, 100% {
     opacity: 0;
-    transform: translate3d(45%, 0, 0);
+    -webkit-mask-position: 172% 0;
+    mask-position: 172% 0;
   }
 }
 

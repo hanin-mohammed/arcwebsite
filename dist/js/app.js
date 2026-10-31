@@ -1,5 +1,4 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbw_q3WkDF_g-Nen-r3Km68Uf_Z0Uvu4vUo8bXG4RUvNbK3nMMVj33-ldbM1Ub1osHEU/exec";
-const API_KEY = "013187";
+const { API_URL = "", API_KEY = "" } = window.ARC_CONFIG || {};
 const DASHBOARD_CACHE_KEY = "al-raked-dashboard-cache-v1";
 
 const pages = {
@@ -45,6 +44,10 @@ const els = {
 };
 
 function endpoint(params = {}) {
+  if (!API_URL || !API_KEY) {
+    throw new Error("Dashboard API configuration is missing. See js/config.example.js.");
+  }
+
   const url = new URL(API_URL);
   url.searchParams.set("key", API_KEY);
   Object.entries(params).forEach(([key, value]) => {

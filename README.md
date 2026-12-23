@@ -15,9 +15,9 @@ This is a responsive internal dashboard for Al Raked Car Wash. It turns service 
 
 The dashboard is a static HTML, CSS and JavaScript client. It requests prepared report data from the separate Google Apps Script backend and renders the results in the browser.
 
-Serve the repository through a local static server, or open the deployed dashboard. Enter the current Apps Script access key when prompted. The dashboard remembers it in the browser on that device after a successful connection.
+Serve the repository through a local static server or open the deployed dashboard. The configured public, read-only dashboard API is available without a sign-in screen. Its endpoint and access key are provided in `js/config.public.js` and are visible to website visitors.
 
-The Apps Script endpoint is configured in `js/app.js`. Access keys must stay out of the Git repository and deployed static assets.
+Private service credentials must stay outside the repository and deployed static assets.
 
 ## Development note
 
@@ -27,4 +27,4 @@ AI-assisted coding supported parts of the interface implementation and debugging
 
 This repository contains the dashboard client only. The database, report generation and access controls are maintained separately.
 
-A browser configuration value can be inspected by anyone who can load the page, so it should not be treated as strong authentication. A production deployment should enforce authorization in the backend and limit the data returned to each approved user.
+The dashboard is publicly accessible. Its browser configuration is public, so the backend should expose only data approved for public access.

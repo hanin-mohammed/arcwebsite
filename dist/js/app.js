@@ -1,5 +1,35 @@
-const { API_URL = "", API_KEY = "" } = window.ARC_CONFIG || {};
+const { API_URL = "https://script.google.com/macros/s/AKfycbw_q3WkDF_g-Nen-r3Km68Uf_Z0Uvu4vUo8bXG4RUvNbK3nMMVj33-ldbM1Ub1osHEU/exec" } = window.ARC_CONFIG || {};
 const DASHBOARD_CACHE_KEY = "al-raked-dashboard-cache-v1";
+const ACCESS_KEY_STORAGE = "al-raked-dashboard-access-key";
+let apiKey = readAccessKey();
+let accessVerified = Boolean(apiKey);
+
+function readAccessKey() {
+  try {
+    return localStorage.getItem(ACCESS_KEY_STORAGE) || "";
+  } catch {
+    return "";
+  }
+}
+
+function saveAccessKey() {
+  try {
+    localStorage.setItem(ACCESS_KEY_STORAGE, apiKey);
+  } catch {
+    // The current browser session can still use the dashboard.
+  }
+}
+
+function clearAccessKey() {
+  apiKey = "";
+  accessVerified = false;
+  try {
+    localStorage.removeItem(ACCESS_KEY_STORAGE);
+    localStorage.removeItem(DASHBOARD_CACHE_KEY);
+  } catch {
+    // Storage may be unavailable in private browsing.
+  }
+}
 
 const pages = {
   overview: "Overview",
@@ -44,12 +74,10 @@ const els = {
 };
 
 function endpoint(params = {}) {
-  if (!API_URL || !API_KEY) {
-    throw new Error("Dashboard API configuration is missing. See js/config.example.js.");
-  }
+  if (!apiKey) throw new Error("Dashboard access key is required.");
 
   const url = new URL(API_URL);
-  url.searchParams.set("key", API_KEY);
+  url.searchParams.set("key", apiKey);
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") {
       url.searchParams.set(key, value);
@@ -60,8 +88,11 @@ function endpoint(params = {}) {
 
 async function fetchJson(params) {
   const response = await fetch(endpoint(params), { cache: "no-store" });
+  if (response.status === 401 || response.status === 403) throw new Error("Unauthorized");
   if (!response.ok) throw new Error(`Request failed: ${response.status}`);
-  return response.json();
+  const body = await response.text();
+  if (body.trim() === "Unauthorized") throw new Error("Unauthorized");
+  return JSON.parse(body);
 }
 
 function saveDashboardCache() {
@@ -530,6 +561,25 @@ function showError(message) {
       <div class="empty">${escapeHtml(message)}</div>
     </div>
   `;
+}
+
+function showAccessForm(message = "") {
+  els.updated.textContent = "Dashboard access required";
+  setView(`
+    <form id="accessForm" class="lookup-form access-form">
+      <div class="form-field">
+        <label class="field-label" for="accessKeyInput">Dashboard access key</label>
+        <input class="search-input" id="accessKeyInput" type="password" required autocomplete="current-password" autocapitalize="none" spellcheck="false">
+      </div>
+      ${message ? `<p class="empty" role="alert">${escapeHtml(message)}</p>` : ""}
+      <button class="load-button" type="submit">Connect</button>
+    </form>
+  `);
+  document.getElementById("accessForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    apiKey = document.getElementById("accessKeyInput").value;
+    refreshData();
+  });
 }
 
 function setView(html, animate = true) {
@@ -1220,6 +1270,10 @@ async function handleSearch(event) {
 
 function renderActivePage() {
   updateTabs();
+  if (!apiKey) {
+    showAccessForm();
+    return;
+  }
 
   if (!state.report && state.activePage !== "search") {
     showSkeleton();
@@ -1262,6 +1316,10 @@ async function refreshTrend() {
 
 async function refreshData() {
   if (state.loading) return;
+  if (!apiKey) {
+    showAccessForm();
+    return;
+  }
   const overviewAlreadyRendered = state.activePage === "overview" && Boolean(els.view.querySelector(".trend-grid"));
   state.loading = true;
   els.refresh.classList.add("is-spinning");
@@ -1272,6 +1330,8 @@ async function refreshData() {
 
   try {
     const startup = await fetchJson({ startup: "1" });
+    accessVerified = true;
+    saveAccessKey();
     const hasStartupBundle = Boolean(startup?.report && typeof startup.report === "object");
     const nextReport = hasStartupBundle ? startup.report : startup || {};
     const nextYesterday = hasStartupBundle ? startup.yesterday || {} : state.yesterday || {};
@@ -1288,9 +1348,24 @@ async function refreshData() {
     saveDashboardCache();
     refreshTrend();
   } catch (error) {
-    console.error(error);
-    els.updated.textContent = state.report ? "Could not refresh · Showing saved report" : "Could not load report";
-    if (!state.report) showError("Could not load dashboard data.");
+    if (error.message === "Unauthorized") {
+      clearAccessKey();
+      state.report = null;
+      state.yesterday = null;
+      state.trend = null;
+      state.employeeList = null;
+      state.employeeMonths = {};
+      state.employeeLookup.result = null;
+      state.searchResults = null;
+      showAccessForm("Access key was rejected. Please try again.");
+    } else if (!accessVerified) {
+      apiKey = "";
+      showAccessForm("Could not connect to the database. Please try again.");
+    } else {
+      console.error(error);
+      els.updated.textContent = state.report ? "Could not refresh · Showing saved report" : "Could not load report";
+      if (!state.report) showError("Could not load dashboard data.");
+    }
   } finally {
     state.loading = false;
     els.refresh.classList.remove("is-spinning");
@@ -1345,7 +1420,7 @@ function boot() {
   bindEvents();
   updateTabs();
   document.fonts?.ready.then(updateTabs);
-  restoreDashboardCache();
+  if (apiKey) restoreDashboardCache();
   finishFirstPaint();
   refreshData();
 }

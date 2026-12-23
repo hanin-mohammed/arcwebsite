@@ -15,13 +15,9 @@ This is a responsive internal dashboard for Al Raked Car Wash. It turns service 
 
 The dashboard is a static HTML, CSS and JavaScript client. It requests prepared report data from the separate Google Apps Script backend and renders the results in the browser.
 
-To configure a local copy:
+Serve the repository through a local static server, or open the deployed dashboard. Enter the current Apps Script access key when prompted. The dashboard remembers it in the browser on that device after a successful connection.
 
-1. Copy `js/config.example.js` to `js/config.js`.
-2. Add the Apps Script endpoint and access key.
-3. Serve the repository through a local static server.
-
-`js/config.js` is ignored by Git so deployment values are not committed.
+The Apps Script endpoint is configured in `js/app.js`. Access keys must stay out of the Git repository and deployed static assets.
 
 ## Development note
 

@@ -1159,6 +1159,9 @@ function renderSearch() {
   `);
 
   document.getElementById("searchForm").addEventListener("submit", handleSearch);
+  els.view.querySelectorAll("[data-copy-result]").forEach((button) => {
+    button.addEventListener("click", () => copySearchResult(button));
+  });
 }
 
 function renderSearchResults(results) {
@@ -1167,8 +1170,11 @@ function renderSearchResults(results) {
   }
 
   return `
+    <div class="search-copy-toolbar">
+      <button class="copy-button" type="button" data-copy-result="all">Copy all results</button>
+    </div>
     <div class="grid cards-grid">
-      ${results.map((row) => `
+      ${results.map((row, index) => `
         <article class="card">
           <div class="split">
             <div>
@@ -1185,10 +1191,74 @@ function renderSearchResults(results) {
             ${detail("Oil", row.oil)}
             ${detail("Sheet", row.sheet, true)}
           </div>
+          <div class="search-copy-actions">
+            <button class="copy-button" type="button" data-copy-result="${index}">Copy record</button>
+          </div>
         </article>
       `).join("")}
     </div>
   `;
+}
+
+function formatSearchRecord(row) {
+  const value = (field) => String(row[field] ?? "").trim() || "-";
+  const price = value("price");
+  return [
+    `Plate: ${value("plate")}`,
+    `Date: ${dateStamp(row.timestamp)}`,
+    `Price: ${Number.isFinite(Number(price)) ? `AED ${price}` : price}`,
+    `Employee: ${value("employee")}`,
+    `Foreman: ${value("foreman")}`,
+    `Service: ${value("service")}`,
+    `Company: ${value("company")}`,
+    `Oil: ${value("oil")}`,
+    `Sheet: ${value("sheet")}`,
+  ].join("\n");
+}
+
+async function copyPlainText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch {
+    // Try the selection-based fallback if the Clipboard API is unavailable.
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  const focused = document.activeElement;
+  document.body.appendChild(textarea);
+  try {
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    if (!document.execCommand("copy")) throw new Error("Clipboard unavailable");
+  } finally {
+    textarea.remove();
+    focused?.focus({ preventScroll: true });
+  }
+}
+
+async function copySearchResult(button) {
+  const index = button.dataset.copyResult;
+  const results = index === "all" ? state.searchResults : [state.searchResults[Number(index)]];
+  const label = button.textContent;
+  button.disabled = true;
+  try {
+    await copyPlainText(results.map(formatSearchRecord).join("\n\n"));
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Copy failed";
+  } finally {
+    window.setTimeout(() => {
+      button.textContent = label;
+      button.disabled = false;
+    }, 1800);
+  }
 }
 
 async function handleSearch(event) {
